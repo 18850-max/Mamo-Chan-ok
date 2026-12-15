@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Study Planner & Pomodoro Timer - วางแผนการอ่านหนังสือและจัดการเวลา</title>
+    <!-- นำเข้าฟอนต์ภาษาไทยที่อ่านง่ายและทันสมัย (Prompt & Sarabun) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            /* ชุดสีโทนสบายตา (Soft & Calm Palette) */
+            --bg-gradient: linear-gradient(135deg, #f0f4f8 0%, #e2e8f0 100%);
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            
+            /* สีประจำโหมด Pomodoro */
+            --mode-focus: #4f46e5;       /* สีคราม (Indigo) สำหรับโฟกัส */
+            --mode-focus-soft: #eef2ff;
+            --mode-short: #0d9488;       /* สีเขียวน้ำทะเล (Teal) สำหรับพักสั้น */
+            --mode-short-soft: #f0fdfa;
+            --mode-long: #0284c7;        /* สีฟ้า (Sky) สำหรับพักยาว */
+            --mode-long-soft: #f0f9ff;
+            
+            --active-color: var(--mode-focus);
+            --active-soft: var(--mode-focus-soft);
+            --danger: #ef4444;
+            --success: #10b981;
+            --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Prompt', sans-serif;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Header */
+        header {
+            width: 100%;
+            max-width: 1000px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding: 10px 5px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .logo span {
+            background: var(--active-color);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            transition: background 0.3s ease;
+        }
+
+        .date-display {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            background: rgba(255, 255, 255, 0.7);
+            padding: 6px 14px;
+            border-radius: 20px;
+            backdrop-filter: blur(5px);
+        }
+
+        /* Main Grid Layout */
+        .container {
+            width: 100%;
+            max-width: 1000px;
+            display: grid;
+            grid-template-columns: 1fr 1.15fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 820px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+            header {
+                flex-direction: column;
+                gap: 10px;
+                text-align: center;
+            }
+        }
+
+        /* Card Component */
+        .card {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 28px;
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            transition: transform 0.2s ease;
+        }
+
+        .card-title {
+            font-size: 1.15rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            color: var(--text-main);
+        }
+
+        /* Left Column: Pomodoro & Stats */
+        .left-col {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        /* Mode Tabs */
+        .mode-tabs {
+            display: flex;
+            background: #f1f5f9;
+            padding: 5px;
+            border-radius: 16px;
+            gap: 4px;
+            margin-bottom: 24px;
+        }
+
+        .mode-btn {
+            flex: 1;
+            border: none;
+            background: transparent;
+            padding: 10px 8px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .mode-btn.active {
+            background: #ffffff;
+            color: var(--active-color);
+            font-weight: 600;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        }
+
+        /* Timer Display with Circular Progress */
+        .timer-wrapper {
+            position: relative;
+            width: 240px;
+            height: 240px;
+            margin: 0 auto 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .progress-ring {
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform: rotate(-90deg);
+        }
+
+        .progress-ring-bg {
+            stroke: #f1f5f9;
+            stroke-width: 10;
+            fill: transparent;
+        }
+
+        .progress-ring-circle {
+            stroke: var(--active-color);
+            stroke-width: 10;
+            stroke-linecap: round;
+            fill: transparent;
+            transition: stroke-dashoffset 0.35s linear, stroke 0.3s ease;
+        }
+
+        .timer-text {
+            font-size: 3.4rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: var(--text-main);
+            z-index: 1;
+            line-height: 1;
+        }
+
+        .timer-status {
+            font-size: 0.85rem;
+            color: var(--active-color);
+            font-weight: 500;
+            margin-top: 8px;
+            z-index: 1;
+            background: var(--active-soft);
+            padding: 3px 12px;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+
+        /* Timer Controls */
+        .timer-controls {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            border: none;
+            padding: 12px 24px;
+            border-radius: 14px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .btn:active {
+            transform: scale(0.97);
+        }
+
+        .btn-primary {
+            background: var(--active-color);
+            color: white;
+            min-width: 130px;
+            box-shadow: 0 4px 14px rgba(79, 70, 229, 0.25);
+        }
+
+        .btn-primary:hover {
+            filter: brightness(1.08);
+        }
+
+        .btn-secondary {
+            background: #f1f5f9;
+            color: var(--text-main);
+        }
+
+        .btn-secondary:hover {
+            background: #e2e8f0;
+        }
+
+        /* Custom Time Settings */
+        .custom-time-box {
+            border-top: 1px dashed var(--border-color);
+            padding-top: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .custom-input-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .custom-input-group input {
+            width: 65px;
+            padding: 6px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            text-align: center;
+            font-size: 0.9rem;
+            color: var(--text-main);
+            outline: none;
+        }
+
+        .custom-input-group input:focus {
+            border-color: var(--active-color);
+        }
+
+        .btn-sm {
+            padding: 6px 12px;
+            font-size: 0.8rem;
+            border-radius: 10px;
+            background: var(--active-soft);
+            color: var(--active-color);
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-sm:hover {
+            background: var(--active-color);
+            color: white;
+        }
+
+        /* Stats Card */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .stat-box {
+            background: #f8fafc;
+            padding: 18px;
+            border-radius: 18px;
+            border: 1px solid var(--border-color);
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--active-color);
+            line-height: 1.2;
+            transition: color 0.3s ease;
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        /* Right Column: Study To-Do List */
+        .todo-form {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 20px;
+            background: #f8fafc;
+            padding: 16px;
+            border-radius: 18px;
+            border: 1px solid var(--border-color);
+        }
+
+        .input-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        @media (max-width: 500px) {
+            .input-row {
+                flex-direction: column;
+            }
+        }
+
+        .todo-input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            font-size: 0.95rem;
+            outline: none;
+            background: white;
+            transition: border-color 0.2s;
+        }
+
+        .todo-input:focus {
+            border-color: var(--active-color);
+        }
+
+        .category-select {
+            padding: 12px 14px;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            font-size: 0.9rem;
+            background: white;
+            color: var(--text-main);
+            outline: none;
+            cursor: pointer;
+        }
+
+        .btn-add {
+            background: var(--active-color);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 12px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .btn-add:hover {
+            filter: brightness(1.08);
+        }
+
+        /* Filter Tabs */
+        .filter-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .filter-btns {
+            display: flex;
+            gap: 6px;
+        }
+
+        .filter-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            padding: 4px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            color: var(--text-muted);
+            font-size: 0.82rem;
+        }
+
+        .filter-btn.active {
+            background: var(--active-soft);
+            color: var(--active-color);
+            font-weight: 600;
+        }
+
+        /* Task List */
+        .todo-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 430px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        /* Custom Scrollbar */
+        .todo-list::-webkit-scrollbar {
+            width: 6px;
+        }
+        .todo-list::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+
+        .todo-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 16px;
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            transition: all 0.2s ease;
+            gap: 12px;
+        }
+
+        .todo-item:hover {
+            border-color: #cbd5e1;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+        }
+
+        .todo-item.completed {
+            background: #f8fafc;
+            opacity: 0.75;
+        }
+
+        .todo-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex: 1;
+            min-width: 0;
+        }
+
+        /* Custom Checkbox */
+        .checkbox-wrapper {
+            position: relative;
+            width: 22px;
+            height: 22px;
+            flex-shrink: 0;
+        }
+
+        .checkbox-wrapper input {
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+            position: absolute;
+            z-index: 2;
+        }
+
+        .checkmark {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 22px;
+            height: 22px;
+            border: 2px solid #cbd5e1;
+            border-radius: 7px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .checkbox-wrapper input:checked + .checkmark {
+            background: var(--success);
+            border-color: var(--success);
+        }
+
+        .checkmark::after {
+            content: "✓";
+            color: white;
+            font-size: 13px;
+            font-weight: bold;
+            display: none;
+        }
+
+        .checkbox-wrapper input:checked + .checkmark::after {
+            display: block;
+        }
+
+        .todo-content {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .todo-text {
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: var(--text-main);
+            word-break: break-word;
+            transition: all 0.2s;
+        }
+
+        .todo-item.completed .todo-text {
+            text-decoration: line-through;
+            color: var(--text-muted);
+        }
+
+        /* Category Badges */
+        .badge {
+            display: inline-block;
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 2px 10px;
+            border-radius: 20px;
+            width: fit-content;
+        }
+
+        .badge-math { background: #fee2e2; color: #b91c1c; }
+        .badge-sci { background: #dcfce7; color: #15803d; }
+        .badge-lang { background: #e0e7ff; color: #4338ca; }
+        .badge-social { background: #fef3c7; color: #b45309; }
+        .badge-tech { background: #f3e8ff; color: #7e22ce; }
+        .badge-other { background: #f1f5f9; color: #475569; }
+
+        .btn-delete {
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            cursor: pointer;
+            padding: 6px;
+            border-radius: 8px;
+            transition: all 0.2s;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-delete:hover {
+            background: #fee2e2;
+            color: var(--danger);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .empty-state span {
+            font-size: 2.5rem;
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: #1e293b;
+            color: white;
+            padding: 14px 22px;
+            border-radius: 14px;
+            font-size: 0.9rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.35s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <span>📚 StudyFlow</span>
+            วางแผนการอ่านหนังสือ
+        </div>
+        <div class="date-display" id="currentDate">กำลังโหลดวันที่...</div>
+    </header>
+
+    <main class="container">
+        <!-- ฝั่งซ้าย: ระบบจับเวลา Pomodoro และ สถิติการอ่าน -->
+        <div class="left-col">
+            <!-- Pomodoro Timer Card -->
+            <section class="card">
+                <div class="card-title">
+                    <span>⏱️ จับเวลาอ่านหนังสือ (Pomodoro)</span>
+                    <button class="btn-sm" id="testSoundBtn" title="ทดสอบเสียงแจ้งเตือน">🔔 ทดสอบเสียง</button>
+                </div>
+
+                <!-- ตัวเลือกโหมด -->
+                <div class="mode-tabs">
+                    <button class="mode-btn active" data-mode="focus" data-time="25">📖 อ่านหนังสือ (25น.)</button>
+                    <button class="mode-btn" data-mode="short" data-time="5">☕ พักสั้น (5น.)</button>
+                    <button class="mode-btn" data-mode="long" data-time="15">🌿 พักยาว (15น.)</button>
+                </div>
+
+                <!-- วงกลมแสดงเวลา -->
+                <div class="timer-wrapper">
+                    <svg class="progress-ring" width="240" height="240">
+                        <circle class="progress-ring-bg" cx="120" cy="120" r="108"></circle>
+                        <circle class="progress-ring-circle" id="progressCircle" cx="120" cy="120" r="108"></circle>
+                    </svg>
+                    <div class="timer-text" id="timerDisplay">25:00</div>
+                    <div class="timer-status" id="timerStatus">พร้อมลุยอ่านหนังสือ!</div>
+                </div>
+
+                <!-- ปุ่มควบคุม -->
+                <div class="timer-controls">
+                    <button class="btn btn-primary" id="startPauseBtn">▶ เริ่ม (Start)</button>
+                    <button class="btn btn-secondary" id="resetBtn">↺ รีเซ็ต</button>
+                </div>
+
+                <!-- ตั้งค่าเวลาเอง -->
+                <div class="custom-time-box">
+                    <span>⚙️ ตั้งเวลาเอง (นาที):</span>
+                    <div class="custom-input-group">
+                        <input type="number" id="customMinutes" min="1" max="180" value="45" placeholder="นาที">
+                        <button class="btn-sm" id="applyCustomBtn">ตั้งค่า</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Study Stats Card -->
+            <section class="card">
+                <div class="card-title">
+                    <span>📊 สถิติการอ่านวันนี้</span>
+                    <button class="btn-sm" id="resetStatsBtn" style="background: #fee2e2; color: #b91c1c;">ล้างสถิติ</button>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <div class="stat-value" id="completedSessions">0</div>
+                        <div class="stat-label">รอบที่อ่านสำเร็จ (รอบ)</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="totalMinutes">0</div>
+                        <div class="stat-label">เวลาอ่านสะสม (นาที)</div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- ฝั่งขวา: รายการสิ่งที่ต้องอ่าน (Study To-Do List) -->
+        <section class="card">
+            <div class="card-title">
+                <span>📝 รายการสิ่งที่ต้องอ่าน (Study To-Do)</span>
+                <span id="taskCounter" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 400;">0/0 เสร็จแล้ว</span>
+            </div>
+
+            <!-- ฟอร์มเพิ่มรายการ -->
+            <form class="todo-form" id="todoForm">
+                <div class="input-row">
+                    <input type="text" class="todo-input" id="todoInput" placeholder="พิมพ์ชื่อวิชา หรือบทเรียนที่ต้องอ่าน..." required>
+                </div>
+                <div class="input-row">
+                    <select class="category-select" id="categorySelect" style="flex: 1;">
+                        <option value="math">📐 คณิตศาสตร์ / คำนวณ</option>
+                        <option value="sci">🧪 วิทยาศาสตร์ / ชีวะ / เคมี / ฟิสิกส์</option>
+                        <option value="lang">🔤 ภาษาอังกฤษ / ภาษาไทย / ภาษาที่ 3</option>
+                        <option value="social">🌍 สังคมศึกษา / ประวัติศาสตร์</option>
+                        <option value="tech">💻 คอมพิวเตอร์ / เขียนโปรแกรม</option>
+                        <option value="other">📌 วิชาทั่วไป / อื่นๆ</option>
+                    </select>
+                    <button type="submit" class="btn-add">+ เพิ่มรายการ</button>
+                </div>
+            </form>
+
+            <!-- ตัวกรองรายการ -->
+            <div class="filter-bar">
+                <span>รายการทั้งหมด</span>
+                <div class="filter-btns">
+                    <button class="filter-btn active" data-filter="all">ทั้งหมด</button>
+                    <button class="filter-btn" data-filter="pending">ยังไม่อ่าน</button>
+                    <button class="filter-btn" data-filter="completed">อ่านจบแล้ว</button>
+                </div>
+            </div>
+
+            <!-- รายการ To-Do -->
+            <ul class="todo-list" id="todoList">
+                <!-- รายการจะถูกสร้างด้วย JavaScript -->
+            </ul>
+        </section>
+    </main>
+
+    <!-- แจ้งเตือนมุมขวาล่าง -->
+    <div class="toast" id="toast">🔔 หมดเวลาแล้ว!</div>
+
+    <script>
+        // ==========================================
+        // 1. ตั้งค่าวันที่ปัจจุบัน (ภาษาไทย)
+        // ==========================================
+        function updateCurrentDate() {
+            const now = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('currentDate').textContent = '📅 ' + now.toLocaleDateString('th-TH', options);
+        }
+        updateCurrentDate();
+
+        // ==========================================
+        // 2. ระบบเสียงแจ้งเตือน (Web Audio API - ไม่ต้องพึ่งไฟล์เสียงภายนอก)
+        // ==========================================
+        function playAlarmSound() {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // โน้ต C5, E5, G5, C6 (เสียงระฆังนุ่มนวล)
+                
+                notes.forEach((freq, index) => {
+                    const osc = audioCtx.createOscillator();
+                    const gainNode = audioCtx.createGain();
+                    
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime + index * 0.18);
+                    
+                    gainNode.gain.setValueAtTime(0.001, audioCtx.currentTime + index * 0.18);
+                    gainNode.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime + index * 0.18 + 0.05);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + index * 0.18 + 0.8);
+                    
+                    osc.connect(gainNode);
+                    gainNode.connect(audioCtx.destination);
+                    
+                    osc.start(audioCtx.currentTime + index * 0.18);
+                    osc.stop(audioCtx.currentTime + index * 0.18 + 0.85);
+                });
+            } catch (e) {
+                console.log("Audio play failed:", e);
+            }
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 4000);
+        }
+
+        document.getElementById('testSoundBtn').addEventListener('click', () => {
+            playAlarmSound();
+            showToast('🔔 ทดสอบเสียงแจ้งเตือนเรียบร้อย!');
+        });
+
+        // ==========================================
+        // 3. ระบบจับเวลา Pomodoro Timer & สถิติการอ่าน
+        // ==========================================
+        let currentMode = 'focus'; // 'focus', 'short', 'long'
+        let totalSeconds = 25 * 60;
+        let remainingSeconds = totalSeconds;
+        let timerInterval = null;
+        let isRunning = false;
+        let currentFocusDurationMinutes = 25; // เก็บจำนวนนาทีของรอบโฟกัสปัจจุบันเพื่อบวกสถิติ
+
+        // DOM Elements
+        const timerDisplay = document.getElementById('timerDisplay');
+        const timerStatus = document.getElementById('timerStatus');
+        const startPauseBtn = document.getElementById('startPauseBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const modeBtns = document.querySelectorAll('.mode-btn');
+        const progressCircle = document.getElementById('progressCircle');
+        const root = document.documentElement;
+
+        // ตั้งค่าวงกลม SVG Progress
+        const radius = progressCircle.r.baseVal.value;
+        const circumference = radius * 2 * Math.PI;
+        progressCircle.style.strokeDasharray = `${circumference} ${circumference}`;
+        progressCircle.style.strokeDashoffset = 0;
+
+        function setProgress(percent) {
+            const offset = circumference - (percent / 100) * circumference;
+            progressCircle.style.strokeDashoffset = offset;
+        }
+
+        // โหลดสถิติการอ่านจาก LocalStorage (รีเซ็ตอัตโนมัติเมื่อขึ้นวันใหม่)
+        const todayKey = new Date().toISOString().split('T')[0];
+        let stats = JSON.parse(localStorage.getItem('studyFlow_stats')) || {
+            date: todayKey,
+            sessions: 0,
+            minutes: 0
+        };
+
+        if (stats.date !== todayKey) {
+            stats = { date: todayKey, sessions: 0, minutes: 0 };
+            saveStats();
+        }
+
+        function saveStats() {
+            localStorage.setItem('studyFlow_stats', JSON.stringify(stats));
+            renderStats();
+        }
+
+        function renderStats() {
+            document.getElementById('completedSessions').textContent = stats.sessions;
+            document.getElementById('totalMinutes').textContent = stats.minutes;
+        }
+        renderStats();
+
+        document.getElementById('resetStatsBtn').addEventListener('click', () => {
+            if (confirm('ต้องการล้างสถิติการอ่านของวันนี้ใช่หรือไม่?')) {
+                stats = { date: todayKey, sessions: 0, minutes: 0 };
+                saveStats();
+                showToast('🧹 ล้างสถิติเรียบร้อยแล้ว');
+            }
+        });
+
+        // อัปเดตการแสดงผลเวลาและ Title ของแท็บเบราว์เซอร์
+        function updateTimerDisplay() {
+            const mins = Math.floor(remainingSeconds / 60);
+            const secs = remainingSeconds % 60;
+            const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            
+            timerDisplay.textContent = formatted;
+            document.title = `${formatted} - StudyFlow วางแผนการอ่านหนังสือ`;
+            
+            const percent = ((totalSeconds - remainingSeconds) / totalSeconds) * 100;
+            setProgress(percent);
+        }
+
+        // เปลี่ยนธีมสีตามโหมด
+        function updateTheme(mode) {
+            if (mode === 'focus') {
+                root.style.setProperty('--active-color', 'var(--mode-focus)');
+                root.style.setProperty('--active-soft', 'var(--mode-focus-soft)');
+                timerStatus.textContent = isRunning ? '🔥 กำลังตั้งใจอ่านหนังสือ...' : 'พร้อมลุยอ่านหนังสือ!';
+            } else if (mode === 'short') {
+                root.style.setProperty('--active-color', 'var(--mode-short)');
+                root.style.setProperty('--active-soft', 'var(--mode-short-soft)');
+                timerStatus.textContent = isRunning ? '☕ กำลังพักเบรกสั้นๆ...' : 'ได้เวลาพักสายตาสักครู่';
+            } else {
+                root.style.setProperty('--active-color', 'var(--mode-long)');
+                root.style.setProperty('--active-soft', 'var(--mode-long-soft)');
+                timerStatus.textContent = isRunning ? '🌿 กำลังพักผ่อนยาว...' : 'พักผ่อนให้เต็มที่แล้วค่อยลุยต่อ';
+            }
+        }
+
+        function pauseTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            startPauseBtn.innerHTML = '▶ เริ่มต่อ (Resume)';
+            updateTheme(currentMode);
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            remainingSeconds = totalSeconds;
+            startPauseBtn.innerHTML = '▶ เริ่ม (Start)';
+            updateTheme(currentMode);
+            updateTimerDisplay();
+            setProgress(0);
+        }
+
+        function startTimer() {
+            if (isRunning) {
+                pauseTimer();
+                return;
+            }
+
+            isRunning = true;
+            startPauseBtn.innerHTML = '⏸ หยุดชั่วคราว';
+            updateTheme(currentMode);
+
+            timerInterval = setInterval(() => {
+                if (remainingSeconds > 0) {
+                    remainingSeconds--;
+                    updateTimerDisplay();
+                } else {
+                    // เมื่อนับถอยหลังจนครบ 00:00
+                    clearInterval(timerInterval);
+                    isRunning = false;
+                    playAlarmSound();
+                    startPauseBtn.innerHTML = '▶ เริ่ม (Start)';
+                    
+                    if (currentMode === 'focus') {
+                        stats.sessions += 1;
+                        stats.minutes += currentFocusDurationMinutes;
+                        saveStats();
+                        showToast(`🎉 ยอดเยี่ยม! อ่านจบ 1 รอบ (+${currentFocusDurationMinutes} นาที)`);
+                        timerStatus.textContent = '🎉 อ่านครบเวลาแล้ว! พักเบรกได้';
+                    } else {
+                        showToast('⏰ หมดเวลาพักแล้ว! กลับมาอ่านหนังสือกันต่อ');
+                        timerStatus.textContent = '⏰ หมดเวลาพักแล้ว ลุยต่อเลย!';
+                    }
+                }
+            }, 1000);
+        }
+
+        startPauseBtn.addEventListener('click', startTimer);
+        resetBtn.addEventListener('click', resetTimer);
+
+        // เลือกโหมด 25 / 5 / 15 นาที
+        modeBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                modeBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                
+                currentMode = btn.dataset.mode;
+                const mins = parseInt(btn.dataset.time);
+                if (currentMode === 'focus') currentFocusDurationMinutes = mins;
+                
+                totalSeconds = mins * 60;
+                resetTimer();
+            });
+        });
+
+        // ตั้งค่าเวลาเอง (Custom Timer)
+        document.getElementById('applyCustomBtn').addEventListener('click', () => {
+            const customMins = parseInt(document.getElementById('customMinutes').value);
+            if (customMins && customMins >= 1 && customMins <= 180) {
+                modeBtns.forEach(b => b.classList.remove('active'));
+                currentMode = 'focus'; // นับเป็นการอ่านหนังสือ
+                currentFocusDurationMinutes = customMins;
+                totalSeconds = customMins * 60;
+                resetTimer();
+                showToast(`⏱️ ตั้งเวลาอ่านหนังสือเป็น ${customMins} นาทีแล้ว`);
+            } else {
+                alert('กรุณากรอกจำนวนนาทีระหว่าง 1 ถึง 180 นาที');
+            }
+        });
+
+        // ==========================================
+        // 4. ระบบรายการสิ่งที่ต้องอ่าน (Study To-Do List + LocalStorage)
+        // ==========================================
+        const categoryMap = {
+            math: { label: '📐 คณิตศาสตร์ / คำนวณ', class: 'badge-math' },
+            sci: { label: '🧪 วิทยาศาสตร์', class: 'badge-sci' },
+            lang: { label: '🔤 ภาษา', class: 'badge-lang' },
+            social: { label: '🌍 สังคมศึกษา', class: 'badge-social' },
+            tech: { label: '💻 คอมพิวเตอร์', class: 'badge-tech' },
+            other: { label: '📌 ทั่วไป', class: 'badge-other' }
+        };
+
+        let todos = JSON.parse(localStorage.getItem('studyFlow_todos')) || [
+            { id: 1, text: 'ทบทวนบทที่ 1: พื้นฐานและการทำความเข้าใจ', category: 'sci', completed: false },
+            { id: 2, text: 'ทำแบบฝึกหัดท้ายบท 10 ข้อ', category: 'math', completed: false }
+        ];
+        let currentFilter = 'all';
+
+        const todoForm = document.getElementById('todoForm');
+        const todoInput = document.getElementById('todoInput');
+        const categorySelect = document.getElementById('categorySelect');
+        const todoList = document.getElementById('todoList');
+        const taskCounter = document.getElementById('taskCounter');
+        const filterBtns = document.querySelectorAll('.filter-btn');
+
+        function saveTodos() {
+            localStorage.setItem('studyFlow_todos', JSON.stringify(todos));
+            renderTodos();
+        }
+
+        function renderTodos() {
+            todoList.innerHTML = '';
+            
+            // นับจำนวนที่เสร็จแล้ว
+            const completedCount = todos.filter(t => t.completed).length;
+            taskCounter.textContent = `${completedCount}/${todos.length} เสร็จแล้ว`;
+
+            // กรองรายการ
+            const filteredTodos = todos.filter(todo => {
+                if (currentFilter === 'pending') return !todo.completed;
+                if (currentFilter === 'completed') return todo.completed;
+                return true;
+            });
+
+            if (filteredTodos.length === 0) {
+                todoList.innerHTML = `
+                    <div class="empty-state">
+                        <span>📖</span>
+                        ยังไม่มีรายการในหมวดนี้<br>เพิ่มวิชาหรือบทเรียนที่ต้องอ่านด้านบนได้เลย!
+                    </div>
+                `;
+                return;
+            }
+
+            filteredTodos.forEach(todo => {
+                const catInfo = categoryMap[todo.category] || categoryMap.other;
+                const li = document.createElement('li');
+                li.className = `todo-item ${todo.completed ? 'completed' : ''}`;
+                
+                li.innerHTML = `
+                    <div class="todo-left">
+                        <label class="checkbox-wrapper">
+                            <input type="checkbox" ${todo.completed ? 'checked' : ''} onchange="toggleTodo(${todo.id})">
+                            <span class="checkmark"></span>
+                        </label>
+                        <div class="todo-content">
+                            <span class="todo-text">${escapeHTML(todo.text)}</span>
+                            <span class="badge ${catInfo.class}">${catInfo.label}</span>
+                        </div>
+                    </div>
+                    <button class="btn-delete" onclick="deleteTodo(${todo.id})" title="ลบรายการ">🗑️</button>
+                `;
+                todoList.appendChild(li);
+            });
+        }
+
+        // ป้องกัน XSS เมื่อผู้ใช้พิมพ์ตัวอักษรพิเศษ
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // เพิ่มรายการใหม่
+        todoForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const text = todoInput.value.trim();
+            if (!text) return;
+
+            const newTodo = {
+                id: Date.now(),
+                text: text,
+                category: categorySelect.value,
+                completed: false
+            };
+
+            todos.unshift(newTodo); // เพิ่มไว้บนสุด
+            todoInput.value = '';
+            saveTodos();
+        });
+
+        // ติ๊กถูก / ยกเลิกติ๊กถูก
+        window.toggleTodo = function(id) {
+            todos = todos.map(todo => 
+                todo.id === id ? { ...todo, completed: !todo.completed } : todo
+            );
+            saveTodos();
+        };
+
+        // ลบรายการ
+        window.deleteTodo = function(id) {
+            todos = todos.filter(todo => todo.id !== id);
+            saveTodos();
+        };
+
+        // เปลี่ยนตัวกรอง (ทั้งหมด / ยังไม่อ่าน / อ่านจบแล้ว)
+        filterBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                filterBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentFilter = btn.dataset.filter;
+                renderTodos();
+            });
+        });
+
+        // เริ่มต้นแสดงผล
+        updateTimerDisplay();
+        renderTodos();
+    </script>
+</body>
+</html>
